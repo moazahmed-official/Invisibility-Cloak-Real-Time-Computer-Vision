@@ -16,10 +16,12 @@ A fixed webcam first captures the empty room. In cloak mode, pixels matching the
 
 - Empty-background capture using a median of sampled frames
 - Cloth colour sampling (circular HSV hue, including red)
-- Mask cleaning with morphology, largest-contour filtering and temporal smoothing
+- Mask cleaning with morphology and temporal smoothing
+- Cloth tracking that ignores cloth-coloured objects already in the empty room
 - Person segmentation with the PP-HumanSeg ONNX model, with background difference as a fallback
 - Up to six fading clones, with the live person drawn in front
-- Lighting-change warning
+- Compensation of small brightness changes; effects pause on a large lighting change
+- Camera-movement detection that pauses the effects until the background is recaptured
 - Mask view, snapshots, and effect or raw video recording with consent prompts
 
 ## Project structure
@@ -81,9 +83,19 @@ Click the video window first.
 
 Typical use: press `B` and leave the view, hold the cloth in the centre square and press `T`, then press `2`. Press `3` and walk around to leave clones. Keep the camera fixed.
 
+### Status messages
+
+| Message | What to do |
+|---------|------------|
+| `Cloth not found: show it or press T` | Bring the cloth back into view, or hold it in the square and press `T` |
+| `Lighting changed: step out and press B` | Restore the light or leave the view, then press `B` |
+| `Camera moved: step out and press B` | Fix the camera, leave the view and press `B` |
+
+The warnings stay until a new background has been captured.
+
 ## Evaluation results
 
-These are the existing results recorded by the team. They were not re-measured while organizing the project.
+These results were recorded by the team with the **original implementation**, before cloth tracking and the lighting and camera safeguards were added. The raw videos are not available, so the current version has not been re-evaluated on them.
 
 | Measure | Result |
 |---------|--------|
@@ -93,6 +105,14 @@ These are the existing results recorded by the team. They were not re-measured w
 
 The test used five cloth colours under four lighting conditions, one frame per clip. The wrong replacement rate covers all non-cloth pixels, including visible people. Per-video results are in [test_results.csv](02_Testing/Testing_20/results/test_results.csv), functional checks in [functional_tests.csv](02_Testing/functional_tests.csv), and the method in [Testing_and_Demo.md](02_Testing/Testing_and_Demo.md).
 
+## Regression checks
+
+```bash
+python3 -m unittest discover -s 02_Testing -p regression_tests.py -v
+```
+
+21 checks on synthetic frames, including the real main loop with a scripted camera and keyboard. They verify the implementation; they do not measure accuracy on real video.
+
 ## Testing materials
 
 **Available:** test scripts, `settings.csv`, `frame_indices.json`, 20 ground-truth masks, 20 predicted masks, the results CSV and the functional test record.
@@ -101,4 +121,7 @@ The test used five cloth colours under four lighting conditions, one frame per c
 
 ## Limitations
 
-Similar colours in the room can also disappear, and a larger object of the same colour may be selected instead of the cloth. A moving object may be mistaken for a person, local lighting changes may not trigger the warning, and the camera must stay fixed.
+- A cloth-coloured object that was not in the captured background can still be selected if it touches the cloth or has a similar size when the cloth is searched for again.
+- Only a uniform brightness change is compensated; local shadows and colour shifts may not be detected.
+- Camera movement pauses the effects and is not corrected. Shifts of a few pixels, or movement in a plain room, are not detected.
+- A moving object may be mistaken for a person.

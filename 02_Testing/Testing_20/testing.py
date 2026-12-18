@@ -9,7 +9,11 @@ META=ROOT/'settings.csv'
 def rows():
     with META.open(encoding='utf-8-sig',newline='') as f: return {r['video']:r for r in csv.DictReader(f)}
 def path(folder,name,ext): return ROOT/folder/(name+ext)
+def folder_for(p):
+    p.parent.mkdir(parents=True,exist_ok=True)
+    return p
 def save(p,a):
+    folder_for(p)
     if not cv2.imwrite(str(p),a): raise RuntimeError(f'Cannot save {p}')
 def video(name):
     p=path('videos',name,'.mp4'); c=cv2.VideoCapture(str(p))
@@ -41,7 +45,7 @@ def ground_truth():
                 if s['shape_type']!='polygon' or len(s['points'])<3: raise ValueError(name+' use Polygon')
                 draw.polygon([tuple(p) for p in s['points']],fill=255); n+=1
         if not n: raise ValueError(name+' missing cloth label')
-        mask.save(path('ground_truth',name,'.png')); print(name,'GT saved')
+        mask.save(folder_for(path('ground_truth',name,'.png'))); print(name,'GT saved')
 def predict():
     from Invisibility_Cloak import cloak_alpha
     indices=json.loads((ROOT/'frame_indices.json').read_text()); settings=rows()
@@ -68,7 +72,7 @@ def evaluate():
         tp=int((a&b).sum()); fn=int((a&~b).sum()); fp=int((~a&b).sum()); tn=int((~a&~b).sum())
         if not (tp+fn and fp+tn): raise ValueError(name+' needs cloth and non-cloth pixels')
         out.append([name,settings[name]['color'],settings[name]['lighting'],settings[name]['hue'],tp,fn,fp,tn,100*tp/(tp+fn),100*fp/(fp+tn)])
-    with (ROOT/'results'/'test_results.csv').open('w',newline='',encoding='utf-8-sig') as f:
+    with folder_for(ROOT/'results'/'test_results.csv').open('w',newline='',encoding='utf-8-sig') as f:
         w=csv.writer(f); w.writerow(['Video','Color','Lighting','Hue','TP','FN','FP','TN','Cloak Removal Rate (%)','Wrong Replacement Rate (%)']); w.writerows([r[:8]+[round(x,2) for x in r[8:]] for r in out]); w.writerow(['AVERAGE']+['']*7+[round(float(np.mean([r[j] for r in out])),2) for j in (8,9)])
     print('Results saved: results/test_results.csv')
 if __name__=='__main__':

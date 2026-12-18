@@ -56,6 +56,8 @@ py testing.py predict
 ```
 
 Uses the actual project cloak_alpha function, saved hue and temporal history.
+No background or tracker is passed, so this measures the colour pipeline only.
+Output folders are created automatically.
 Replays each video to the recorded evaluation frame and saves the binary
 predicted mask in predicted/. The threshold is alpha >= 0.5.
 
@@ -92,8 +94,26 @@ The separate record is functional_tests.csv. Checks cover background
 capture, colour sampling, cloth movement, mask view, lighting warning, clone
 creation, fading, clearing, Largest Contour Filtering, raw and edited recording,
 snapshot, consent and normal view/exit. Repeat checks if the code is changed.
+These 19 outcomes belong to the original implementation. Cloth tracking and the
+lighting and camera safeguards were added later and have not been re-run
+against this record.
 Obtain consent before saving evidence.
 
+
+## 4B. REGRESSION CHECKS OF THE SAFEGUARDS
+From the project root:
+
+```bash
+python3 -m unittest discover -s 02_Testing -p regression_tests.py -v
+```
+
+21 synthetic checks: colour mask and red wrap-around, same-colour objects,
+cloth movement and disappearance, lighting, camera movement, recapture, the
+main loop, model loading and output folder creation.
+
+Manual checks still to do with a real cloth and camera: same-colour object in
+the room, cloth leaving and returning, dimming the light, nudging the camera,
+and recovery with B.
 
 ## 5. LIVE DEMO PLAN (suggested order, not a fixed duration)
 1. Introduce the project, obtain consent, fix the camera and show the cloth.
@@ -101,11 +121,12 @@ Obtain consent before saving evidence.
 3. Return, hold the cloth in the centre square, press T, then press 2.
    Move the cloth to demonstrate the invisibility effect.
 4. Press M to display the mask and M again to return to the effect.
-5. Put a smaller object of the same colour beside the larger cloth. Show
-   Largest Contour Filtering: the cloth should disappear while the smaller
-   object stays visible, provided both regions are separate.
-6. Change the light enough to show the warning, then empty the room and
-   press B to refresh the background. Sample the colour again if needed.
+5. Leave an object of the cloth colour in the room before pressing B, even a
+   larger one. It should stay visible while the cloth disappears, provided the
+   two do not touch.
+6. Change the light enough to show the warning; the effect pauses. Empty the
+   room and press B. Press T again if needed. Optionally nudge the camera to
+   show the camera warning and repeat B.
 7. Press 3, move between different positions and pause to leave clones.
    Observe a clone holding for 3 seconds and fading over the next 7 seconds.
    Walk in front of an old clone, then press C to clear the copies.

@@ -4,6 +4,8 @@ Real-time colour-based invisibility and fading temporal clones, built with Pytho
 
 **Minia National University**, Faculty of Computers and Artificial Intelligence  
 **Course:** Computational Perception  
+**Department:** Artificial Intelligence  
+**Team:** 18  
 **Course Instructor:** Dr. Mahmoud Dirar  
 **Teaching Assistant:** Dr. Ahmed AbdAl-Montalib (author of the laboratory materials)  
 **Course reference:** <https://ahmedabdalmontalib.github.io/computational-perception-labs/>
@@ -12,6 +14,18 @@ Real-time colour-based invisibility and fading temporal clones, built with Pytho
 
 A fixed webcam first captures the empty room. In cloak mode, pixels matching the colour of a chosen cloth are replaced with that stored background, so the cloth appears invisible. In clone mode, copies of a moving person are left behind and fade out over time.
 
+## Deliverables
+
+| Item | Editable | PDF |
+|------|----------|-----|
+| Project documentation | [DOCX](03_Documentation/Invisibility_Cloak_Project_Documentation.docx) | [PDF](03_Documentation/Invisibility_Cloak_Project_Documentation.pdf) |
+| Presentation (30 slides) | [PPTX](04_Presentation/Invisibility_Cloak_Presentation.pptx) | [PDF](04_Presentation/Invisibility_Cloak_Presentation.pdf) |
+| Arabic study guide | [DOCX](05_Study_Guide/Invisibility_Cloak_Arabic_Study_Guide.docx) | [PDF](05_Study_Guide/Invisibility_Cloak_Arabic_Study_Guide.pdf) |
+| One-page project plan | [DOCX](06_Reports/One_Page_Plan.docx) | [PDF](06_Reports/One_Page_Plan.pdf) |
+| Short report | [DOCX](06_Reports/Short_Report.docx) | [PDF](06_Reports/Short_Report.pdf) |
+
+Team members are listed in [Team.txt](03_Documentation/Team.txt).
+
 ## Features
 
 - Empty-background capture using a median of sampled frames
@@ -19,7 +33,7 @@ A fixed webcam first captures the empty room. In cloak mode, pixels matching the
 - Mask cleaning with morphology and temporal smoothing
 - Cloth tracking that ignores cloth-coloured objects already in the empty room
 - Person segmentation with the PP-HumanSeg ONNX model, with background difference as a fallback
-- Up to six fading clones, with the live person drawn in front
+- Fading clones with the live person drawn in front (the buffer holds six; at most five are active at once)
 - Compensation of small brightness changes; effects pause on a large lighting change
 - Camera-movement detection that pauses the effects until the background is recaptured
 - Mask view, snapshots, and effect or raw video recording with consent prompts
@@ -32,10 +46,10 @@ A fixed webcam first captures the empty room. In cloak mode, pixels matching the
 ├── requirements.txt
 ├── .gitignore
 ├── 01_Source_Code/      Application, segmentation helper and ONNX model
-├── 02_Testing/          Functional test record, testing guide and Testing_20/
-├── 03_Documentation/    Team.txt (currently empty)
-├── 04_Presentation/     Reserved
-├── 05_Study_Guide/      Reserved
+├── 02_Testing/          Functional test record, testing guide, regression tests and Testing_20/
+├── 03_Documentation/    Project documentation and Team.txt
+├── 04_Presentation/     Slides
+├── 05_Study_Guide/      Arabic study guide
 └── 06_Reports/          One-page plan and short report
 ```
 
@@ -125,3 +139,4 @@ python3 -m unittest discover -s 02_Testing -p regression_tests.py -v
 - Only a uniform brightness change is compensated; local shadows and colour shifts may not be detected.
 - Camera movement pauses the effects and is not corrected. Shifts of a few pixels, or movement in a plain room, are not detected.
 - A moving object may be mistaken for a person.
+- Without the segmentation model, a sudden overall brightness change above about 25 grey levels makes the whole frame count as a person, so no lighting warning appears.

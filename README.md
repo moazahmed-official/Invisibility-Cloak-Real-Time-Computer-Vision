@@ -4,7 +4,8 @@ Real-time colour-based invisibility and fading temporal clones, built with Pytho
 
 **Minia National University**, Faculty of Computers and Artificial Intelligence  
 **Course:** Computational Perception  
-**Instructor:** Dr. Ahmed M. AbdAl-Montalib  
+**Course Instructor:** Dr. Mahmoud Dirar  
+**Teaching Assistant:** Dr. Ahmed AbdAl-Montalib (author of the laboratory materials)  
 **Course reference:** <https://ahmedabdalmontalib.github.io/computational-perception-labs/>
 
 ## Overview

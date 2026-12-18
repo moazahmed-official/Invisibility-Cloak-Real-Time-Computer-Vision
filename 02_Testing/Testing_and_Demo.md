@@ -145,10 +145,9 @@ M Toggle mask | C Clear clones | R Edited recording | V Raw recording
 S Save current raw frame and mask (obtain consent first) | Q Quit
 
 ## 7. FINAL SUBMISSION
-Include the project code, required model/helper files, test videos, annotated
-frames and masks, results, functional test record, one-page plan and short
-report. The report has been updated with the two overall measured averages
-and the team-reported functional outcomes. Keep only consented evidence.
-Do not crop, blur or otherwise edit the evaluated originals after testing;
-use separate anonymised copies for public demonstration. If submitted test
-inputs are changed, regenerate matching evidence and rerun evaluation.
+The submission contains the project code, the model and helper files, the testing
+scripts, the ground-truth and predicted masks, the results CSV, the functional
+test record, the documentation, the presentation and the two reports.
+The 20 raw videos, extracted frames and annotation files are not available.
+If the test inputs are ever replaced, regenerate the matching evidence and rerun
+the evaluation.

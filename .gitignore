@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+
+# Files written by the application (R, V and S keys)
+Effect_*.mp4
+Video_*.mp4
+*_frame.png
+*_mask.png
+
+# Private raw test data
+02_Testing/Testing_20/videos/
+02_Testing/Testing_20/frames/

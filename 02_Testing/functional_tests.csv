@@ -1,0 +1,20 @@
+﻿ID,Action,Expected,Actual,Status
+F01,Reject startup consent,Camera stays closed,Camera did not open. (team-reported),PASS
+F02,Press B and leave the camera view,"3 s to step away, then 2 s of background sampling",Empty-room background captured successfully. (team-reported),PASS
+F03,"Select mode 2, press T with cloth in centre square",Hue accepted; cloth becomes invisible with the stored background,Hue accepted and cloak effect worked. (team-reported),PASS
+F04,Move cloth slowly then quickly,Mask follows the cloth with limited ghosting,Mask followed the cloth during movement. (team-reported),PASS
+F05,Change lighting for more than 1 second,Warning appears; B refreshes the background,Lighting warning appeared and background was refreshed. (team-reported),PASS
+F06,Press M twice,"Mask displayed, then normal effect view",Mask view toggled on and off. (team-reported),PASS
+F07,Press 3; move and pause at different positions,Clones appear after sufficient movement and the minimum 2-second interval,Clones appeared at previous positions after movement. (team-reported),PASS
+F08,Observe a saved clone after moving away,"Clone holds for 3 seconds, then fades over 7 seconds",Clone stayed visible and faded automatically. (team-reported),PASS
+F09,Press R then reject recording consent,No recording created,Recording was cancelled. (team-reported),PASS
+F10,Press R and agree; press R again,Edited MP4 saved and playable,Effect recording was saved and played back. (team-reported),PASS
+F11,Press Q,Camera released and window closes,Camera window closed successfully. (team-reported),PASS
+F12,Remain still while the first clone is active,No duplicate active clone at the same position,No duplicate active clone appeared while standing still. (team-reported),PASS
+F13,Move in front of an old clone,Live person stays in front,Live person remained visible in front of the clone. (team-reported),PASS
+F14,Walk near image edge under steady light,No spurious lighting warning,No unexpected lighting warning appeared. (team-reported),PASS
+F15,Place a smaller same-colour object beside the larger cloth,Largest Contour Filtering selects the cloth and rejects the smaller object,Larger cloth disappeared; smaller object remained visible. (team-reported),PASS
+F16,Press C in clone mode,Existing clones are cleared,Existing clones were cleared. (team-reported),PASS
+F17,Press V and agree; press V again,Raw MP4 is saved without effects,Raw video was saved successfully. (team-reported),PASS
+F18,Press S,Current frame and mask are saved as PNG files,Frame and mask files were saved. (team-reported),PASS
+F19,Press 1 after using cloak or clone mode,Normal camera view returns,Normal camera view returned. (team-reported),PASS

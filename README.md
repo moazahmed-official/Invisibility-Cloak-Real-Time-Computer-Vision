@@ -12,14 +12,14 @@ Real-time colour-based invisibility and fading temporal clones, built with Pytho
 
 ## Overview
 
-A fixed webcam first captures the empty room. In cloak mode, pixels matching the colour of a chosen cloth are replaced with that stored background, so the cloth appears invisible. In clone mode, copies of a moving person are left behind and fade out over time.
+A fixed webcam first captures the empty room. In cloak mode, pixels matching the colour of a red, blue or yellow cloth are replaced with that stored background, so the cloth appears invisible. In clone mode, copies of a moving person are left behind and fade out over time.
 
 ## Deliverables
 
 | Item | Editable | PDF |
 |------|----------|-----|
 | Project documentation | [DOCX](03_Documentation/Invisibility_Cloak_Project_Documentation.docx) | [PDF](03_Documentation/Invisibility_Cloak_Project_Documentation.pdf) |
-| Presentation (30 slides) | [PPTX](04_Presentation/Invisibility_Cloak_Presentation.pptx) | [PDF](04_Presentation/Invisibility_Cloak_Presentation.pdf) |
+| Presentation (27 slides) | [PPTX](04_Presentation/Invisibility_Cloak_Presentation.pptx) | [PDF](04_Presentation/Invisibility_Cloak_Presentation.pdf) |
 | Arabic study guide | [DOCX](05_Study_Guide/Invisibility_Cloak_Arabic_Study_Guide.docx) | [PDF](05_Study_Guide/Invisibility_Cloak_Arabic_Study_Guide.pdf) |
 | One-page project plan | [DOCX](06_Reports/One_Page_Plan.docx) | [PDF](06_Reports/One_Page_Plan.pdf) |
 | Short report | [DOCX](06_Reports/Short_Report.docx) | [PDF](06_Reports/Short_Report.pdf) |
@@ -29,13 +29,11 @@ Team members are listed in [Team.txt](03_Documentation/Team.txt).
 ## Features
 
 - Empty-background capture using a median of sampled frames
-- Cloth colour sampling (circular HSV hue, including red)
-- Mask cleaning with morphology and temporal smoothing
-- Cloth tracking that ignores cloth-coloured objects already in the empty room
+- Red, blue and yellow cloth calibration (circular HSV hue, so red works)
+- Same-colour background suppression: cloth-coloured scenery in the empty room stays visible
+- Mask cleaning with morphology, largest-contour selection and temporal smoothing
 - Person segmentation with the PP-HumanSeg ONNX model, with background difference as a fallback
 - Fading clones with the live person drawn in front (the buffer holds six; at most five are active at once)
-- Compensation of small brightness changes; effects pause on a large lighting change
-- Camera-movement detection that pauses the effects until the background is recaptured
 - Mask view, snapshots, and effect or raw video recording with consent prompts
 
 ## Project structure
@@ -87,7 +85,7 @@ Click the video window first.
 | `2` | Cloak mode |
 | `3` | Fading clones mode |
 | `B` | Capture the background (3 s to step out, then 2 s of sampling) |
-| `T` | Sample the cloth colour from the centre square |
+| `T` | Calibrate the cloth colour from the centre square |
 | `M` | Show or hide the mask |
 | `C` | Clear clones |
 | `R` | Start or stop recording the effect |
@@ -95,29 +93,40 @@ Click the video window first.
 | `S` | Save the current frame and mask |
 | `Q` | Quit |
 
-Typical use: press `B` and leave the view, hold the cloth in the centre square and press `T`, then press `2`. Press `3` and walk around to leave clones. Keep the camera fixed.
+Typical use: press `B` and leave the view, hold the cloth in the centre square and press `T`, then press `2`. Press `3` and walk around to leave clones.
+
+Keep the camera fixed and the light steady. The program does not detect changes of lighting or camera position: press `B` again after one.
+
+### Supported colours
+
+| Colour | OpenCV hue accepted by `T` |
+|--------|----------------------------|
+| Red | 165–179 and 0–5 |
+| Yellow | 18–35 |
+| Blue | 95–130 |
 
 ### Status messages
 
 | Message | What to do |
 |---------|------------|
-| `Cloth not found: show it or press T` | Bring the cloth back into view, or hold it in the square and press `T` |
-| `Lighting changed: step out and press B` | Restore the light or leave the view, then press `B` |
-| `Camera moved: step out and press B` | Fix the camera, leave the view and press `B` |
+| `No clear colour: fill the centre square` | Fill the square with the cloth and press `T` again |
+| `Unsupported (hue N): use red, blue or yellow` | Use a supported cloth; the previous colour is kept |
+| `Press B and leave camera view first` | Clone mode needs a background |
 
-The warnings stay until a new background has been captured.
+## Evaluation and verification
 
-## Evaluation results
+Four kinds of evidence, kept separate:
 
-These results were recorded by the team with the **original implementation**, before cloth tracking and the lighting and camera safeguards were added. The raw videos are not available, so the current version has not been re-evaluated on them.
+| Evidence | Applies to | Result |
+|----------|------------|--------|
+| Original five-colour evaluation, mean of 20 clips | Original implementation | Cloak Removal Rate 89.71%, Wrong Replacement Rate 9.04% |
+| Historical red, blue and yellow subset, mean of 12 of those clips | Original implementation | 99.94% and 1.21% |
+| Automated regression tests (synthetic frames) | Final version | 15 of 15 pass |
+| Manual functional verification with a camera, confirmed by the team | Final version | Approved, 19 December 2026 |
 
-| Measure | Result |
-|---------|--------|
-| Cloak Removal Rate (mean of 20 clips) | 89.71% |
-| Wrong Replacement Rate (mean of 20 clips) | 9.04% |
-| Functional tests (team-reported) | 19/19 PASS |
+The subset is recalculated from the same results file; it is not a new evaluation. The raw videos are not available, so the final version has not been re-measured on them. The wrong replacement rate covers all non-cloth pixels, including visible people. The team also reported 19/19 functional checks for the original implementation; two of them (F05, F14) tested a lighting warning that has since been removed.
 
-The test used five cloth colours under four lighting conditions, one frame per clip. The wrong replacement rate covers all non-cloth pixels, including visible people. Per-video results are in [test_results.csv](02_Testing/Testing_20/results/test_results.csv), functional checks in [functional_tests.csv](02_Testing/functional_tests.csv), and the method in [Testing_and_Demo.md](02_Testing/Testing_and_Demo.md).
+Per-video results are in [test_results.csv](02_Testing/Testing_20/results/test_results.csv), the functional record in [functional_tests.csv](02_Testing/functional_tests.csv), and the method in [Testing_and_Demo.md](02_Testing/Testing_and_Demo.md).
 
 ## Regression checks
 
@@ -125,7 +134,7 @@ The test used five cloth colours under four lighting conditions, one frame per c
 python3 -m unittest discover -s 02_Testing -p regression_tests.py -v
 ```
 
-21 checks on synthetic frames, including the real main loop with a scripted camera and keyboard. They verify the implementation; they do not measure accuracy on real video.
+15 checks on synthetic frames, including the real main loop with a scripted camera and keyboard. They verify behaviour; they do not measure accuracy on real video.
 
 ## Testing materials
 
@@ -135,8 +144,7 @@ python3 -m unittest discover -s 02_Testing -p regression_tests.py -v
 
 ## Limitations
 
-- A cloth-coloured object that was not in the captured background can still be selected if it touches the cloth or has a similar size when the cloth is searched for again.
-- Only a uniform brightness change is compensated; local shadows and colour shifts may not be detected.
-- Camera movement pauses the effects and is not corrected. Shifts of a few pixels, or movement in a plain room, are not detected.
-- A moving object may be mistaken for a person.
-- Without the segmentation model, a sudden overall brightness change above about 25 grey levels makes the whole frame count as a person, so no lighting warning appears.
+- Only red, blue and yellow cloths are accepted. An orange cloth with a hue of 5 or lower is accepted as red.
+- A cloth-coloured object that appeared after the background capture can still be selected if it is larger than the cloth or touches it.
+- Changes of lighting or camera position are not detected; they can leave the background wrong and stop the same-colour suppression from working.
+- A moving object may be mistaken for a person, and segmentation errors give imperfect clones.

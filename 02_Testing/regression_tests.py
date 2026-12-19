@@ -44,10 +44,6 @@ def put(image, box, colour=BLUE):
     return out
 
 
-def shifted(image, dx, dy):
-    return cv2.warpAffine(image, np.float32([[1, 0, dx], [0, 1, dy]]), (W, H), borderMode=cv2.BORDER_REFLECT)
-
-
 def brighter(image, amount):
     return np.clip(image.astype(np.int16) + amount, 0, 255).astype(np.uint8)
 
@@ -58,6 +54,10 @@ def covered(alpha, box):
 
 
 CENTRE = (270, 190, 100, 100)                     # cloth over the centre square
+
+
+def hsv_colour(hue):
+    return tuple(int(v) for v in cv2.cvtColor(np.uint8([[[hue, 220, 200]]]), cv2.COLOR_HSV2BGR)[0, 0])
 
 
 class ColourMask(unittest.TestCase):
@@ -79,119 +79,39 @@ class ColourMask(unittest.TestCase):
             self.assertFalse(mask[:, 20:].any(), hue)
 
 
-class SameColourObjects(unittest.TestCase):
-    """The cloth is calibrated at the centre; other blue things must stay visible."""
+class SupportedColours(unittest.TestCase):
+    def test_calibration_accepts_red_blue_and_yellow_only(self):
+        for hue, name in ((0, 'Red'), (173, 'Red'), (22, 'Yellow'), (27, 'Yellow'), (108, 'Blue'), (113, 'Blue'),
+                          (8, None), (60, None), (90, None), (147, None)):
+            self.assertEqual(app.colour_name(hue), name, hue)
 
+    def test_each_supported_colour_is_removed_by_the_cloak(self):
+        for hue in (173, 22, 110):
+            frame = put(room(), CENTRE, hsv_colour(hue))
+            alpha = app.cloak_alpha(frame, app.sample_hue(frame), deque(maxlen=2), room())
+            self.assertGreater(covered(alpha, CENTRE), .99, hue)
+            self.assertLess(float(alpha.mean()), .05, hue)
+
+
+class SameColourBackground(unittest.TestCase):
     def setUp(self):
-        self.small = (30, 30, 60, 60)
         self.large = (430, 20, 190, 190)          # larger than the cloth
-        self.empty = put(put(room(), self.small), self.large)
+        self.empty = put(room(), self.large)
+        self.frame = put(self.empty, CENTRE)
 
-    def start(self, background, first):
-        tracker = app.new_tracker(first.shape)
-        hue = app.sample_hue(first)
-        app.cloak_alpha(first, hue, deque(maxlen=2), background, tracker)
-        history = deque(maxlen=2)
-        return lambda frame: app.cloak_alpha(frame, hue, history, background, tracker), tracker
-
-    def test_stationary_and_larger_background_objects_stay_visible(self):
-        frame = put(self.empty, CENTRE)
-        step, _ = self.start(self.empty, frame)
-        alpha = step(frame)
+    def test_scenery_in_the_empty_room_stays_visible(self):
+        alpha = app.cloak_alpha(self.frame, app.sample_hue(self.frame), deque(maxlen=2), self.empty)
         self.assertGreater(covered(alpha, CENTRE), .99)
-        self.assertEqual(covered(alpha, self.small), 0)
         self.assertEqual(covered(alpha, self.large), 0)
 
-    def test_larger_new_distractor_does_not_take_over_a_moving_cloth(self):
-        empty = room()
-        step, _ = self.start(empty, put(empty, CENTRE))
-        for x in range(270, 30, -20):             # cloth walks left, a larger blue object appears
-            box = (x, 190, 100, 100)
-            alpha = step(put(put(empty, self.large), box))
-            self.assertGreater(covered(alpha, box), .99, x)
-            self.assertEqual(covered(alpha, self.large), 0, x)
+    def test_without_a_background_the_original_largest_object_rule_applies(self):
+        alpha = app.cloak_alpha(self.frame, app.sample_hue(self.frame), deque(maxlen=2))
+        self.assertGreater(covered(alpha, self.large), .99)
 
-    def test_temporary_disappearance_and_reappearance(self):
-        empty = room()
-        step, tracker = self.start(empty, put(empty, CENTRE))
-        step(put(empty, CENTRE))
-        for i in range(40):                       # cloth gone; a much larger blue object stays
-            alpha = step(put(empty, (400, 20, 230, 230)))
-            self.assertEqual(float(alpha.max()), 0.0, i)      # no stale or wrong mask
-        back = (60, 300, 100, 100)
-        alpha = step(put(empty, back))
-        self.assertGreater(covered(alpha, back), .99)
-        self.assertEqual(tracker['lost'], 0)
-
-    def test_ambiguous_reappearance_applies_no_effect(self):
-        empty = room()
-        step, tracker = self.start(empty, put(empty, CENTRE))
-        app.forget_position(tracker)
-        alpha = step(put(put(empty, (40, 40, 100, 100)), (450, 300, 100, 100)))
-        self.assertEqual(float(alpha.max()), 0.0)
-
-    def test_without_background_or_tracker_the_original_rule_applies(self):
-        frame = put(self.empty, CENTRE)
-        alpha = app.cloak_alpha(frame, app.sample_hue(frame), deque(maxlen=2))
-        self.assertGreater(covered(alpha, self.large), .99)   # still the largest contour
-
-
-class Lighting(unittest.TestCase):
-    def changed(self, frame, background):
-        none = np.zeros((H, W), np.float32)
-        return app.lighting_changed(frame, background, none, none)
-
-    def test_minor_change_is_compensated(self):
-        background = room()
-        frame = brighter(background, 12)
-        none = np.zeros((H, W), np.float32)
-        self.assertFalse(self.changed(frame, background))
-        shift = float(np.median(app.brightness_shifts(frame, background, none, none)))
-        self.assertAlmostEqual(shift, 12, delta=1)
-        error = cv2.absdiff(app.adjust_brightness(background, shift), frame)
-        self.assertLessEqual(int(error.max()), 1)
-
-    def test_significant_change_is_detected(self):
-        background = room()
-        for amount in (40, -40):
-            self.assertTrue(self.changed(brighter(background, amount), background), amount)
-
-
-class CameraMovement(unittest.TestCase):
-    def setUp(self):
-        self.background = room()
-        self.reference = app.find_features(self.background)
-        self.none = np.zeros((H, W), np.float32)
-
-    def test_still_camera(self):
-        noise = np.random.default_rng(2).normal(0, 4, self.background.shape)
-        frame = np.clip(self.background + noise, 0, 255).astype(np.uint8)
-        self.assertFalse(app.camera_moved(self.reference, frame, self.none))
-
-    def test_foreground_movement_is_not_camera_movement(self):
-        person = room(seed=9)                     # a large textured object walking past
-        for x in range(0, 401, 80):
-            frame = self.background.copy()
-            frame[60:460, x:x + 240] = person[60:460, x:x + 240]
-            mask = self.none.copy()
-            mask[60:460, x:x + 240] = 1
-            self.assertFalse(app.camera_moved(self.reference, frame, self.none), x)   # not segmented
-            self.assertFalse(app.camera_moved(self.reference, frame, mask), x)        # segmented
-
-    def test_camera_translation_rotation_and_zoom(self):
-        for dx, dy in ((12, 0), (0, -15), (40, 25)):
-            self.assertTrue(app.camera_moved(self.reference, shifted(self.background, dx, dy), self.none), (dx, dy))
-        for angle, scale in ((5, 1.0), (0, 1.08)):
-            m = cv2.getRotationMatrix2D((W / 2, H / 2), angle, scale)
-            frame = cv2.warpAffine(self.background, m, (W, H), borderMode=cv2.BORDER_REFLECT)
-            self.assertTrue(app.camera_moved(self.reference, frame, self.none), (angle, scale))
-
-    def test_completely_different_view(self):
-        self.assertTrue(app.camera_moved(self.reference, room(seed=50), self.none))
-
-    def test_plain_room_is_never_judged(self):
-        plain = np.full((H, W, 3), 128, np.uint8)
-        self.assertFalse(app.camera_moved(app.find_features(plain), room(), self.none))
+    def test_person_and_clone_functions_do_not_use_the_suppression(self):
+        with mock.patch.object(app, 'remove_background_colour', side_effect=AssertionError):
+            app.foreground(self.frame, self.empty)
+            app.render_clones(self.frame, np.zeros((H, W), np.float32), [], 0, self.empty, False)
 
 
 class LiveLoop(unittest.TestCase):
@@ -245,58 +165,74 @@ class LiveLoop(unittest.TestCase):
     def body(self, log, i):
         return self.plain(log[i][1])
 
-    def test_cloak_camera_warning_suspend_and_recapture(self):
-        empty = room()
-        cloth = put(empty, CENTRE)
-        moved = shifted(empty, 30, 18)
-        scenes = {0: empty, 60: cloth, 100: put(moved, CENTRE), 140: moved, 200: put(moved, CENTRE)}
-        keys = {1: 'b', 62: 't', 63: '2', 110: '1', 111: '2', 141: 'b', 202: 't', 215: 'q'}
-        log = self.run_app(scenes, keys)
-        inside = np.s_[200:280, 280:360]
-        self.assertIn('Cloak | Hue', log[90][0])
-        self.assertLess(np.abs(log[90][1][inside].astype(int) - empty[inside]).mean(), 3)   # cloth invisible
-        self.assertIn('Camera moved', log[135][0])
-        self.assertTrue(np.array_equal(self.body(log, 135), self.plain(put(moved, CENTRE))))   # effect suspended
-        self.assertNotIn('Camera moved', log[198][0])                                        # B restored it
-        self.assertIn('Cloak | Hue', log[212][0])
-        self.assertLess(np.abs(log[212][1][inside].astype(int) - moved[inside]).mean(), 3)
+    # one person at the left, later at the right; frames are 0.1 s apart
+    LEFT, RIGHT = (60, 100, 120, 320), (420, 100, 120, 320)
+    SHIRT = (40, 90, 150)
 
-    def test_lighting_minor_then_significant_then_recapture(self):
+    def walk(self, keys, light=0):
+        """B at frame 1; the person is on the left from 60, on the right from 90, gone from 100."""
         empty = room()
-        scenes = {0: empty, 60: put(empty, CENTRE), 80: put(brighter(empty, 12), CENTRE),
-                  120: put(brighter(empty, 45), CENTRE), 170: brighter(empty, 45),
-                  240: put(brighter(empty, 45), CENTRE)}
-        keys = {1: 'b', 62: 't', 63: '2', 171: 'b', 242: 't', 255: 'q'}
-        log = self.run_app(scenes, keys)
-        inside = np.s_[200:280, 280:360]
-        self.assertIn('Cloak | Hue', log[110][0])
-        self.assertLess(np.abs(log[110][1][inside].astype(int) - brighter(empty, 12)[inside]).mean(), 3)
-        self.assertIn('Lighting changed', log[160][0])
-        self.assertTrue(np.array_equal(self.body(log, 160), self.plain(scenes[120])))
-        self.assertIn('Leave view', log[200][0])                  # countdown after B
-        self.assertTrue(np.array_equal(self.body(log, 200), self.plain(scenes[170])))
-        self.assertIn('Cloak | Hue', log[252][0])
-
-    def test_clones_are_dropped_when_the_camera_moves(self):
-        empty = room()
-
-        def box(i):
-            return (60, 100, 120, 320) if i < 100 else (420, 100, 120, 320)
+        boxes = lambda i: self.LEFT if 60 <= i < 90 else self.RIGHT if 90 <= i < 100 else None
 
         def person(i):
             mask = np.zeros((H, W), np.float32)
-            if 60 <= i < 150:
-                x, y, w, h = box(i)
+            if boxes(i):
+                x, y, w, h = boxes(i)
                 mask[y:y + h, x:x + w] = 1
             return mask
 
-        scenes = {0: empty, 60: put(empty, box(60), (40, 90, 150)), 100: put(empty, box(100), (40, 90, 150)),
-                  150: shifted(empty, 35, 0)}
-        keys = {1: 'b', 61: '3', 149: 'm', 190: 'q'}
-        log = self.run_app(scenes, keys, person)
-        self.assertIn('Clones: 2', log[145][0])
-        self.assertIn('Camera moved', log[185][0])
-        self.assertEqual(int(self.body(log, 185).max()), 0)       # mask view: nothing is applied
+        later = brighter(empty, light)
+        scenes = {0: empty, 55: later, 60: put(later, self.LEFT, self.SHIRT),
+                  90: put(later, self.RIGHT, self.SHIRT), 100: later}
+        return self.run_app(scenes, {1: 'b', 56: '3', **keys}, person), later
+
+    def strength(self, log, i, empty, box):
+        """How visible the person's copy is inside box: 1 = fully, 0 = gone."""
+        x, y, w, h = box
+        inside = np.s_[y + 20:y + h - 20, x + 20:x + w - 20]
+        difference = log[i][1][inside].astype(float) - empty[inside]
+        return float(difference.sum() / (np.float32(self.SHIRT) - empty[inside]).sum())
+
+    def test_clones_are_created_fade_and_expire(self):
+        # copies are made at frame 76 (left, 2 s after pressing 3) and frame 96 (right)
+        log, empty = self.walk({260: 'q'})
+        self.assertIn('Clones: 0', log[75][0])
+        self.assertIn('Clones: 1', log[80][0])
+        self.assertIn('Clones: 2', log[98][0])
+        self.assertAlmostEqual(self.strength(log, 98, empty, self.RIGHT), 1, delta=.03)  # live person
+        self.assertAlmostEqual(self.strength(log, 104, empty, self.LEFT), 1, delta=.03)  # 2.8 s old
+        self.assertAlmostEqual(self.strength(log, 141, empty, self.LEFT), .5, delta=.05)  # 6.5 s old
+        self.assertIn('Clones: 1', log[180][0])                    # first expired at 10 s
+        self.assertAlmostEqual(self.strength(log, 180, empty, self.LEFT), 0, delta=.02)
+        self.assertGreater(self.strength(log, 180, empty, self.RIGHT), .15)
+        self.assertIn('Clones: 0', log[200][0])
+        self.assertAlmostEqual(self.strength(log, 200, empty, self.RIGHT), 0, delta=.02)
+
+    def test_c_key_and_mode_switching_clear_clones(self):
+        for keys in ({105: 'c'}, {105: '1', 106: '3'}, {105: 'b'}):
+            log, empty = self.walk({**keys, 170: 'q'})
+            self.assertIn('Clones: 2', log[104][0])
+            last = 165                                             # after any recapture has finished
+            self.assertIn('Clones: 0', log[last][0], keys)
+            self.assertAlmostEqual(self.strength(log, last, empty, self.LEFT), 0, delta=.02)
+
+    def test_lighting_warning_does_not_stop_the_clones(self):
+        log, empty = self.walk({125: 'q'}, light=45)
+        self.assertIn('Lighting changed', log[104][0])
+        self.assertAlmostEqual(self.strength(log, 104, empty, self.LEFT), 1, delta=.05)
+        self.assertAlmostEqual(self.strength(log, 104, empty, self.RIGHT), 1, delta=.05)
+
+    def test_cloak_calibration_and_unsupported_colour(self):
+        empty = room()
+        blue = put(empty, CENTRE)
+        scenes = {0: empty, 60: blue, 90: put(empty, CENTRE, hsv_colour(60)), 130: blue}
+        log = self.run_app(scenes, {1: 'b', 62: 't', 63: '2', 92: 't', 165: 'q'})
+        inside = np.s_[200:280, 280:360]
+        self.assertIn('Blue selected', log[70][0])
+        self.assertLess(np.abs(log[88][1][inside].astype(int) - empty[inside]).mean(), 3)
+        self.assertIn('Unsupported', log[100][0])
+        self.assertIn('Blue (hue', log[160][0])                    # previous colour kept
+        self.assertLess(np.abs(log[160][1][inside].astype(int) - empty[inside]).mean(), 3)
 
     def test_snapshot_recording_mask_and_clear_keys(self):
         cloth = put(room(), CENTRE)

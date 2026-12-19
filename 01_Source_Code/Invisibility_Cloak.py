@@ -109,27 +109,11 @@ def person_position(mask):
 def moved_enough(position, previous, width):
     return previous is None or np.hypot(position[0]-previous[0], position[1]-previous[1]) >= 0.12 * width
 
-def lighting_changed(frame, background, cloak_mask, person):
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32)
-    reference = cv2.cvtColor(background, cv2.COLOR_BGR2GRAY).astype(np.float32)
-    h, w = gray.shape
-    ph, pw = max(1,h//6), max(1,w//6)
-    shifts = []
-    for y in (0,(h-ph)//2,h-ph):
-        for x in (0,(w-pw)//2,w-pw):
-            if y == (h-ph)//2 and x == (w-pw)//2: continue
-            region = np.s_[y:y+ph,x:x+pw]
-            valid = (cloak_mask[region]<.1) & (person[region]<.1)
-            if np.count_nonzero(valid)>=valid.size*.6:
-                shifts.append(float(np.median((gray[region]-reference[region])[valid])))
-    return len(shifts)>=5 and (sum(v>=18 for v in shifts)>=5 or sum(v<=-18 for v in shifts)>=5)
-
-def live_protection(frame, background, person, lighting_warning):
+def live_protection(frame, background, person):
     solid = (person >= 0.5).astype(np.uint8)
-    if not lighting_warning:
-        nearby = cv2.dilate(solid, np.ones((25,25), np.uint8))
-        difference = cv2.absdiff(frame, background).max(axis=2)
-        solid = np.maximum(solid, ((difference > 35) & (nearby > 0)).astype(np.uint8))
+    nearby = cv2.dilate(solid, np.ones((25,25), np.uint8))
+    difference = cv2.absdiff(frame, background).max(axis=2)
+    solid = np.maximum(solid, ((difference > 35) & (nearby > 0)).astype(np.uint8))
     return np.maximum(person, solid.astype(np.float32))
 
 # Part 6: sample a patch, including circular hue for red.
@@ -145,11 +129,11 @@ def sample_hue(frame):
     return int(round(np.angle(z)*90/np.pi))%180
 
 # Part 4: temporal clones, oldest first, live person last.
-def render_clones(frame, person, clones, now, background, lighting_warning):
+def render_clones(frame, person, clones, now, background):
     output = frame.copy()
     for old, mask, created in clones:
         output = blend(old, output, mask * fade(now-created))
-    return blend(frame, output, live_protection(frame, background, person, lighting_warning))
+    return blend(frame, output, live_protection(frame, background, person))
 
 # Part 5: camera, modes and controls.
 def main():
@@ -163,7 +147,7 @@ def main():
     history=deque(maxlen=2); clones=deque(maxlen=6)
     samples=[]; capture_start=None; last_clone=time.monotonic()
     message=''; message_until=0
-    last_position=None; writer=None; raw_writer=None; light_since=None; light_warning=False; last_light_check=-1; light_detected=False
+    last_position=None; writer=None; raw_writer=None
     try:
         while True:
             ok,frame=cap.read()
@@ -199,21 +183,10 @@ def main():
                         if not clones: last_position=None
                         if position is not None and now-last_clone>=2 and moved_enough(position,last_position,w):
                             clones.append((frame.copy(),mask.copy(),now)); last_clone=now; last_position=position
-                        output=render_clones(frame,mask,clones,now,background,light_warning)
+                        output=render_clones(frame,mask,clones,now,background)
                         status=f'Clones: {len(clones)} | Move to leave a copy'
                     except (cv2.error,ValueError) as e:
                         status='Segmentation failed'; print(e)
-            if background is not None and capture_start is None:
-                if now-last_light_check>=.25:
-                    person = mask if mode==3 else foreground(frame,background)
-                    excluded=cv2.dilate(person,np.ones((21,21),np.uint8))
-                    light_detected=lighting_changed(frame,background,mask if mode==2 else np.zeros_like(mask),excluded)
-                    last_light_check=now
-                if light_detected:
-                    if light_since is None: light_since=now
-                    if now-light_since>=1: light_warning=True
-                else: light_since=None
-                if light_warning: status='Lighting changed: press B to update'
             if now<message_until: status=message
             # Part 7: record effect or raw test footage, without HUD.
             if writer is not None: writer.write(output)
@@ -230,7 +203,7 @@ def main():
             if key in map(ord,'123'):
                 mode=int(chr(key)); clones.clear(); history.clear(); last_position=None; last_clone=now
             elif key==ord('b'):
-                capture_start=now; samples.clear(); clones.clear(); history.clear(); light_since=None; light_warning=False; light_detected=False; last_light_check=-1
+                capture_start=now; samples.clear(); clones.clear(); history.clear()
             elif key==ord('t'):
                 chosen=sample_hue(frame)
                 if chosen is None: message='No clear colour: fill the centre square'

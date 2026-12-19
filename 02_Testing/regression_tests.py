@@ -111,7 +111,7 @@ class SameColourBackground(unittest.TestCase):
     def test_person_and_clone_functions_do_not_use_the_suppression(self):
         with mock.patch.object(app, 'remove_background_colour', side_effect=AssertionError):
             app.foreground(self.frame, self.empty)
-            app.render_clones(self.frame, np.zeros((H, W), np.float32), [], 0, self.empty, False)
+            app.render_clones(self.frame, np.zeros((H, W), np.float32), [], 0, self.empty)
 
 
 class LiveLoop(unittest.TestCase):
@@ -216,9 +216,11 @@ class LiveLoop(unittest.TestCase):
             self.assertIn('Clones: 0', log[last][0], keys)
             self.assertAlmostEqual(self.strength(log, last, empty, self.LEFT), 0, delta=.02)
 
-    def test_lighting_warning_does_not_stop_the_clones(self):
+    def test_brightness_change_keeps_status_and_clones(self):
         log, empty = self.walk({125: 'q'}, light=45)
-        self.assertIn('Lighting changed', log[104][0])
+        for i, status in ((59, 'Clones: 0'), (80, 'Clones: 1'), (104, 'Clones: 2'), (124, 'Clones: 2')):
+            self.assertIn(status, log[i][0], i)
+        self.assertFalse(any('Lighting' in status for status, _ in log))
         self.assertAlmostEqual(self.strength(log, 104, empty, self.LEFT), 1, delta=.05)
         self.assertAlmostEqual(self.strength(log, 104, empty, self.RIGHT), 1, delta=.05)
 

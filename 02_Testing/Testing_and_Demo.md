@@ -99,18 +99,6 @@ F05 and F14 tested a lighting warning that the final version no longer has.
 The team tested the final version with a camera and approved it (19 December 2026).
 Obtain consent before saving evidence.
 
-## 4B. AUTOMATED REGRESSION TESTS
-From the project root:
-
-```bash
-python3 -m unittest discover -s 02_Testing -p regression_tests.py -v
-```
-
-15 synthetic checks: colour mask and red wrap-around, supported colours,
-same-colour scenery, clone creation, fading, expiry and clearing, a brightness
-change, calibration, recording and snapshot keys, model loading and output folder
-creation.
-
 ## 5. LIVE DEMO PLAN (suggested order, not a fixed duration)
 1. Introduce the project, obtain consent, fix the camera and show the cloth.
 2. Press B and leave the view until the five-second background capture ends.

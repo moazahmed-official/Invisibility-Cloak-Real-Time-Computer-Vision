@@ -44,7 +44,7 @@ Team members are listed in [Team.txt](03_Documentation/Team.txt).
 ├── requirements.txt
 ├── .gitignore
 ├── 01_Source_Code/      Application, segmentation helper and ONNX model
-├── 02_Testing/          Functional test record, testing guide, regression tests and Testing_20/
+├── 02_Testing/          Functional test record, testing guide and Testing_20/
 ├── 03_Documentation/    Project documentation and Team.txt
 ├── 04_Presentation/     Slides
 ├── 05_Study_Guide/      Arabic study guide
@@ -115,26 +115,17 @@ Keep the camera fixed and the light steady. The program does not detect changes 
 
 ## Evaluation and verification
 
-Four kinds of evidence, kept separate:
+Three kinds of evidence, kept separate:
 
 | Evidence | Applies to | Result |
 |----------|------------|--------|
 | Original five-colour evaluation, mean of 20 clips | Original implementation | Cloak Removal Rate 89.71%, Wrong Replacement Rate 9.04% |
 | Historical red, blue and yellow subset, mean of 12 of those clips | Original implementation | 99.94% and 1.21% |
-| Automated regression tests (synthetic frames) | Final version | 15 of 15 pass |
 | Manual functional verification with a camera, confirmed by the team | Final version | Approved, 19 December 2026 |
 
 The subset is recalculated from the same results file; it is not a new evaluation. The raw videos are not available, so the final version has not been re-measured on them. The wrong replacement rate covers all non-cloth pixels, including visible people. The team also reported 19/19 functional checks for the original implementation; two of them (F05, F14) tested a lighting warning that has since been removed.
 
 Per-video results are in [test_results.csv](02_Testing/Testing_20/results/test_results.csv), the functional record in [functional_tests.csv](02_Testing/functional_tests.csv), and the method in [Testing_and_Demo.md](02_Testing/Testing_and_Demo.md).
-
-## Regression checks
-
-```bash
-python3 -m unittest discover -s 02_Testing -p regression_tests.py -v
-```
-
-15 checks on synthetic frames, including the real main loop with a scripted camera and keyboard. They verify behaviour; they do not measure accuracy on real video.
 
 ## Testing materials
 
